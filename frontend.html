@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Customer Support Chatbot</title>
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #8e44ad, #6a5acd);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.chat-container {
+    width: 420px;
+    max-width: 95%;
+    background: #fefefe;
+    border-radius: 20px;
+    box-shadow: 0 15px 30px rgba(0,0,0,0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: 90vh; /* max height */
+}
+
+.header {
+    background: linear-gradient(135deg, #6a5acd, #8e44ad);
+    color: white;
+    padding: 18px;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.chat-box {
+    padding: 15px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #f4f4f9;
+    min-height: 100px; /* start small */
+    max-height: 400px; /* max height before scrolling */
+    transition: height 0.3s ease;
+}
+
+.message {
+    padding: 12px 16px;
+    border-radius: 15px;
+    max-width: 75%;
+    line-height: 1.4;
+    word-wrap: break-word;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+}
+
+.user {
+    background: #1abc9c;
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 0;
+}
+
+.bot {
+    background: #dcd0ff;
+    color: #333;
+    align-self: flex-start;
+    border-bottom-left-radius: 0;
+}
+
+.typing {
+    font-size: 12px;
+    color: gray;
+    font-style: italic;
+}
+
+.input-area {
+    display: flex;
+    border-top: 1px solid #ddd;
+    background: #fff;
+}
+
+input {
+    flex: 1;
+    padding: 14px 16px;
+    border: none;
+    outline: none;
+    font-size: 14px;
+}
+
+button {
+    background: #1abc9c;
+    border: none;
+    color: white;
+    padding: 0 15px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.3s;
+    margin-left: 5px;
+}
+
+button:hover {
+    background: #16a085;
+}
+
+.chat-box::-webkit-scrollbar {
+    width: 6px;
+}
+
+.chat-box::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.2);
+    border-radius: 3px;
+}
+
+/* Modal for history */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+    background: #fff;
+    margin: 50px auto;
+    padding: 20px;
+    border-radius: 10px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 70vh;
+    overflow-y: auto;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.25);
+}
+
+.modal-content h3 {
+    margin-top: 0;
+    text-align: center;
+    color: #6a5acd;
+}
+
+.history-message {
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+}
+
+.history-user {
+    background: #1abc9c;
+    color: white;
+    text-align: right;
+}
+
+.history-bot {
+    background: #dcd0ff;
+    color: #333;
+    text-align: left;
+}
+
+.close-btn {
+    background: #6a5acd;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    cursor: pointer;
+    float: right;
+    border-radius: 5px;
+}
+.close-btn:hover {
+    background: #5941a9;
+}
+
+@media(max-width: 480px){
+    .chat-container{
+        width: 95%;
+    }
+    .header{
+        font-size:18px;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="header">AI Customer Support Chatbot</div>
+    <div id="chatBox" class="chat-box"></div>
+    <div class="input-area">
+        <input id="messageInput" placeholder="Ask something..." />
+        <button onclick="sendMessage()">Send</button>
+        <button onclick="showHistory()">View History</button>
+    </div>
+</div>
+
+<!-- Modal for history -->
+<div id="historyModal" class="modal">
+    <div class="modal-content">
+        <button class="close-btn" onclick="closeHistory()">Close</button>
+        <h3>Chat History</h3>
+        <div id="historyContent"></div>
+    </div>
+</div>
+
+<script>
+const chatBox = document.getElementById("chatBox");
+const input = document.getElementById("messageInput");
+const historyModal = document.getElementById("historyModal");
+const historyContent = document.getElementById("historyContent");
+
+// Store all messages for history
+let chatHistory = [];
+
+// Auto-expand chat-box height
+function adjustChatHeight() {
+    const scrollHeight = chatBox.scrollHeight;
+    const maxHeight = 400; // max height
+    chatBox.style.height = (scrollHeight < maxHeight ? scrollHeight : maxHeight) + "px";
+}
+
+function addMessage(text, className){
+    const msg = document.createElement("div");
+    msg.className = "message " + className;
+    msg.innerText = text;
+    chatBox.appendChild(msg);
+    adjustChatHeight();
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    // Add to history
+    chatHistory.push({ text, className });
+}
+
+async function sendMessage(){
+    const userText = input.value.trim();
+    if(!userText) return;
+
+    addMessage(userText,"user");
+    input.value = "";
+
+    const typing = document.createElement("div");
+    typing.className="typing";
+    typing.innerText="Bot is typing...";
+    chatBox.appendChild(typing);
+    adjustChatHeight();
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    try{
+        const response = await fetch("http://127.0.0.1:8000/chat",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({ message: userText })
+        });
+
+        const data = await response.json();
+        typing.remove();
+        addMessage(data.response,"bot");
+
+    } catch(error){
+        typing.remove();
+        addMessage("Server error. Please try again.","bot");
+    }
+}
+
+// Show history modal
+function showHistory(){
+    historyContent.innerHTML = "";
+    chatHistory.forEach(msg => {
+        const div = document.createElement("div");
+        div.className = "history-message " + (msg.className === "user" ? "history-user" : "history-bot");
+        div.innerText = msg.text;
+        historyContent.appendChild(div);
+    });
+    historyModal.style.display = "block";
+}
+
+// Close history modal
+function closeHistory(){
+    historyModal.style.display = "none";
+}
+
+// Close modal if click outside content
+window.onclick = function(event){
+    if(event.target === historyModal){
+        closeHistory();
+    }
+}
+
+input.addEventListener("keypress", function(e){
+    if(e.key==="Enter") sendMessage();
+});
+</script>
+
+</body>
+</html>
